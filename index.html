@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riddle Rumble</title>
+<style>
+  :root{
+    --bg1:#1b1464; --bg2:#6a11cb; --card:#ffffff; --ink:#1f1b3a; --accent:#ff7a18; --good:#1fbf75; --bad:#e5484d; --soft:#f1edff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink);
+    background:linear-gradient(135deg,var(--bg1),var(--bg2)); display:flex; justify-content:center; align-items:flex-start; padding:20px 14px 40px;
+    overflow-x:hidden;
+  }
+  .floaties{position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden}
+  .floaties span{position:absolute; font-size:28px; opacity:.18; animation:float 14s linear infinite}
+  @keyframes float{from{transform:translateY(105vh) rotate(0)}to{transform:translateY(-15vh) rotate(360deg)}}
+  .wrap{position:relative; z-index:1; width:100%; max-width:560px}
+  h1{color:#fff; text-align:center; margin:6px 0 4px; font-size:2rem; letter-spacing:.5px}
+  .sub{color:#d9d2ff; text-align:center; margin:0 0 16px}
+  .card{background:var(--card); border-radius:22px; padding:22px; box-shadow:0 14px 40px rgba(0,0,0,.3)}
+  .stats{display:flex; justify-content:space-between; gap:8px; margin-bottom:12px; font-weight:700; font-size:.95rem}
+  .pill{background:var(--soft); border-radius:999px; padding:6px 12px}
+  .bar{height:8px; background:var(--soft); border-radius:99px; overflow:hidden; margin-bottom:16px}
+  .bar i{display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent),#ffcc33); transition:width .4s}
+  .emoji{font-size:clamp(3.2rem,16vw,5.2rem); text-align:center; margin:6px 0 10px; animation:pop .5s ease; line-height:1.15; letter-spacing:6px}
+  @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+  .q{text-align:center; font-size:1.15rem; line-height:1.45; margin:0 0 14px}
+  .pattern{text-align:center; font-family:ui-monospace,Consolas,monospace; font-size:1.3rem; letter-spacing:5px; min-height:1.6em; margin-bottom:10px; color:#6a11cb; font-weight:700}
+  .row{display:flex; gap:8px}
+  input[type=text]{flex:1; font-size:1.1rem; padding:13px 14px; border:2px solid #d9d2ff; border-radius:14px; outline:none; min-width:0}
+  input[type=text]:focus{border-color:var(--bg2)}
+  button{font:inherit; font-weight:700; border:0; border-radius:14px; padding:12px 16px; cursor:pointer; transition:transform .1s, filter .15s}
+  button:hover{filter:brightness(1.07)} button:active{transform:scale(.96)}
+  .go{background:var(--accent); color:#fff}
+  .ghost{background:var(--soft); color:var(--ink)}
+  .tools{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; justify-content:center}
+  .msg{min-height:1.6em; text-align:center; font-weight:700; margin-top:12px}
+  .msg.good{color:var(--good)} .msg.bad{color:var(--bad)}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+  .choices button{background:#fff; border:2px solid #d9d2ff}
+  .choices button.right{background:var(--good); color:#fff; border-color:var(--good)}
+  .choices button.wrong{background:var(--bad); color:#fff; border-color:var(--bad)}
+  .shake{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .center{text-align:center}
+  .big{font-size:4rem; margin:0}
+  .rank{font-size:1.4rem; font-weight:800; margin:6px 0}
+  .hidden{display:none}
+  .burst{position:fixed; font-size:26px; pointer-events:none; z-index:5; animation:burst 1.1s ease-out forwards}
+  @keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(360deg); opacity:0}}
+  footer{color:#cfc6ff; text-align:center; font-size:.8rem; margin-top:14px}
+</style>
+</head>
+<body>
+<div class="floaties" id="floaties"></div>
+<div class="wrap">
+  <h1>🧩 Riddle Rumble</h1>
+  <p class="sub">Look at the emojis, read the riddle, guess the answer!</p>
+
+  <!-- START SCREEN -->
+  <div class="card center" id="start">
+    <p class="big">🕵️‍♂️</p>
+    <h2 style="margin:6px 0">Ready to think?</h2>
+    <p>10 visual riddles per round.<br>+10 points per answer, streak bonuses, and hints cost points.</p>
+    <div class="tools" style="margin-top:16px">
+      <button class="go" onclick="startGame()">▶ Play solo</button>
+      <button class="ghost" onclick="startGame(true)">🎙️ Group mode (voice room)</button>
+    </div>
+    <p style="font-size:.85rem;color:#6b6790;margin-top:14px">Group mode: share your screen in the room, let everyone shout answers, then press <b>Reveal</b>.</p>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="card hidden" id="game">
+    <div class="stats">
+      <span class="pill" id="sRound">Q 1/10</span>
+      <span class="pill" id="sScore">⭐ 0</span>
+      <span class="pill" id="sStreak">🔥 0</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="emoji" id="emoji"></div>
+    <p class="q" id="q"></p>
+    <div class="pattern" id="pattern"></div>
+
+    <div id="typeArea">
+      <div class="row">
+        <input type="text" id="guess" placeholder="Type your answer…" autocomplete="off" autocapitalize="off">
+        <button class="go" id="submitBtn" onclick="submitGuess()">Go</button>
+      </div>
+    </div>
+    <div class="choices hidden" id="choices"></div>
+
+    <div class="tools">
+      <button class="ghost" id="hintBtn" onclick="hint()">💡 Hint (-3)</button>
+      <button class="ghost" id="optBtn" onclick="showChoices()">🎯 Options (-5)</button>
+      <button class="ghost" id="revealBtn" onclick="reveal()">👀 Reveal</button>
+      <button class="go hidden" id="nextBtn" onclick="next()">Next ➜</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <!-- END SCREEN -->
+  <div class="card center hidden" id="end">
+    <p class="big" id="endEmoji">🏆</p>
+    <div class="rank" id="rank"></div>
+    <p id="endScore"></p>
+    <div class="tools"><button class="go" onclick="startGame(groupMode)">🔁 Play again</button></div>
+  </div>
+
+  <footer>Made with ❤️ — share this page link in your Free4Talk room!</footer>
+</div>
+
+<script>
+const RIDDLES = [
+  {e:"☀️🌸", q:"Put these two together: a tall yellow flower that always faces the light.", a:["sunflower","sun flower"], h:"Starts with 's'"},
+  {e:"🌧️🎀", q:"Rain + a ribbon tied in a bow. What colorful arch appears after the storm?", a:["rainbow","rain bow"], h:"You see it after rain"},
+  {e:"🦶⚽", q:"Foot + ball. Which sport is it?", a:["football","soccer","foot ball"], h:"The world's most popular sport"},
+  {e:"🧈🦋", q:"Butter + a flying insect with colorful wings. What word do they make?", a:["butterfly","butter fly"], h:"It starts as a caterpillar"},
+  {e:"🔥🐕", q:"Something hot + a dog. A popular street food!", a:["hotdog","hot dog"], h:"Served in a bun"},
+  {e:"🌙💡", q:"The night's big white light, and what it gives you on a dark walk.", a:["moonlight","moon light"], h:"Silver glow at night"},
+  {e:"⌨️🎹", q:"I have keys but open no locks. I have space but no room. You can enter, but you can't go outside. What am I?", a:["keyboard","a keyboard"], h:"You are probably using one now"},
+  {e:"🧻🛁", q:"The more I dry, the wetter I become. What am I?", a:["towel","a towel"], h:"Found in the bathroom"},
+  {e:"🌑🚶", q:"I follow you everywhere, but I vanish in the dark. What am I?", a:["shadow","your shadow","a shadow"], h:"Sunlight makes me appear"},
+  {e:"👣🏖️", q:"The more of me you take, the more you leave behind. What am I?", a:["footsteps","footstep","steps","footprints","footprint"], h:"Look at the sand"},
+  {e:"⏰✋", q:"I have two hands but cannot clap. I have a face but cannot smile. What am I?", a:["clock","a clock","watch"], h:"Tick tock"},
+  {e:"🧽💧", q:"I am full of holes, yet I can still hold water. What am I?", a:["sponge","a sponge"], h:"Used for washing dishes"},
+  {e:"🗺️🏙️", q:"I have cities but no houses, mountains but no trees, and water but no fish. What am I?", a:["map","a map"], h:"Travelers fold me"},
+  {e:"🎂🎈", q:"What goes up every year but never comes down?", a:["age","your age","my age"], h:"Birthday candles count it"},
+  {e:"☁️😢", q:"I fly without wings and cry without eyes. What am I?", a:["cloud","a cloud","clouds"], h:"I'm in the sky"},
+  {e:"🍾🧣", q:"I have a neck but no head, and a body but no legs. What am I?", a:["bottle","a bottle"], h:"Holds your drink"},
+  {e:"🪡👁️", q:"I have one eye but cannot see. What am I?", a:["needle","a needle"], h:"Used with thread"},
+  {e:"🪮🦷", q:"I have lots of teeth but I never bite. What am I?", a:["comb","a comb"], h:"Fixes messy hair"},
+  {e:"🥚🔨", q:"What must be broken before you can use it?", a:["egg","an egg","eggs"], h:"Breakfast!"},
+  {e:"✉️🌍", q:"I stay in one corner but can travel the whole world. What am I?", a:["stamp","a stamp","postage stamp"], h:"I'm stuck on letters"},
+  {e:"😂🎤", q:"I can be cracked, made, told, and played. What am I?", a:["joke","a joke","jokes"], h:"Makes people laugh"},
+  {e:"🕯️💨", q:"I'm tall when I'm young and short when I'm old. What am I?", a:["candle","a candle"], h:"I melt as I glow"}
+];
+const ROUND = 10;
+const norm = s => s.toLowerCase().replace(/^(a|an|the)\s+/,'').replace(/[^a-z0-9]/g,'');
+const $ = id => document.getElementById(id);
+
+let order=[], idx=0, score=0, streak=0, locked=false, hintLevel=0, usedOptions=false, groupMode=false;
+
+// background floating emojis
+(function(){
+  const list="🧩❓💡🎲🔮🧠✨🎯".split(/(?:)/u);
+  const emo=["🧩","❓","💡","🎲","🔮","🧠","✨","🎯"];
+  for(let i=0;i<14;i++){
+    const s=document.createElement("span");
+    s.textContent=emo[i%emo.length];
+    s.style.left=Math.random()*100+"vw";
+    s.style.animationDelay=(-Math.random()*14)+"s";
+    s.style.animationDuration=(10+Math.random()*10)+"s";
+    $("floaties").appendChild(s);
+  }
+})();
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function startGame(group){
+  groupMode=!!group;
+  order=shuffle(RIDDLES.map((_,i)=>i)).slice(0,ROUND);
+  idx=0; score=0; streak=0;
+  $("start").classList.add("hidden"); $("end").classList.add("hidden"); $("game").classList.remove("hidden");
+  $("typeArea").classList.toggle("hidden", groupMode);
+  $("optBtn").classList.toggle("hidden", groupMode);
+  loadQ();
+}
+
+function cur(){return RIDDLES[order[idx]]}
+
+function loadQ(){
+  locked=false; hintLevel=0; usedOptions=false;
+  const r=cur();
+  $("emoji").textContent=r.e; $("emoji").style.animation="none"; void $("emoji").offsetWidth; $("emoji").style.animation="";
+  $("q").textContent=r.q;
+  $("pattern").textContent="";
+  $("msg").textContent=""; $("msg").className="msg";
+  $("choices").classList.add("hidden"); $("choices").innerHTML="";
+  $("guess").value=""; $("guess").disabled=false; $("submitBtn").disabled=false;
+  $("hintBtn").disabled=false; $("optBtn").disabled=false; $("revealBtn").classList.remove("hidden");
+  $("nextBtn").classList.add("hidden");
+  $("hintBtn").classList.toggle("hidden", false);
+  updateStats();
+  if(!groupMode) $("guess").focus();
+}
+
+function updateStats(){
+  $("sRound").textContent=`Q ${idx+1}/${ROUND}`;
+  $("sScore").textContent=`⭐ ${score}`;
+  $("sStreak").textContent=`🔥 ${streak}`;
+  $("bar").style.width=(idx/ROUND*100)+"%";
+}
+
+function mainAnswer(){return cur().a[0]}
+
+function hint(){
+  if(locked) return;
+  const ans=mainAnswer().replace(/^(a|an|the)\s+/,'');
+  hintLevel++;
+  if(hintLevel===1){
+    // letter pattern with first letter revealed
+    $("pattern").textContent=ans.split('').map((c,i)=>c===' '?'  ':(i===0?c.toUpperCase():'_')).join(' ');
+    if(!groupMode) score=Math.max(0,score-3);
+    $("msg").textContent="💡 "+cur().h; $("msg").className="msg";
+  } else {
+    // reveal another letter
+    const letters=ans.split('');
+    const shown=Math.min(letters.length-1, 1+hintLevel);
+    $("pattern").textContent=letters.map((c,i)=>c===' '?'  ':(i<shown?c.toUpperCase():'_')).join(' ');
+    if(!groupMode) score=Math.max(0,score-3);
+  }
+  updateStats();
+}
+
+function showChoices(){
+  if(locked||usedOptions) return;
+  usedOptions=true; score=Math.max(0,score-5); updateStats();
+  const right=mainAnswer().replace(/^(a|an|the)\s+/,'');
+  const others=shuffle(RIDDLES.filter(r=>r!==cur()).map(r=>r.a[0].replace(/^(a|an|the)\s+/,''))).slice(0,3);
+  const opts=shuffle([right,...others]);
+  const box=$("choices"); box.innerHTML=""; box.classList.remove("hidden");
+  opts.forEach(o=>{
+    const b=document.createElement("button");
+    b.textContent=o.charAt(0).toUpperCase()+o.slice(1);
+    b.onclick=()=>{
+      if(locked) return;
+      if(norm(o)===norm(right)){ b.classList.add("right"); correct(true); }
+      else { b.classList.add("wrong"); b.disabled=true; wrong(); }
+    };
+    box.appendChild(b);
+  });
+}
+
+function submitGuess(){
+  if(locked||groupMode) return;
+  const g=norm($("guess").value);
+  if(!g) return;
+  if(cur().a.some(x=>norm(x)===g)) correct();
+  else wrong();
+}
+
+function correct(fromOptions){
+  locked=true; streak++;
+  const bonus=Math.min(streak-1,5)*2;
+  const gain=10+bonus;
+  score+=gain;
+  $("msg").className="msg good";
+  $("msg").textContent=`✅ Correct! +${gain}`+(bonus?` (streak bonus ${bonus})`:"");
+  endQuestion();
+  confetti();
+}
+
+function wrong(){
+  streak=0; updateStats();
+  $("msg").className="msg bad"; $("msg").textContent="❌ Not quite — try again!";
+  const c=$("game"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake");
+}
+
+function reveal(){
+  if(locked) return;
+  locked=true; streak=0;
+  const ans=mainAnswer().replace(/^(a|an|the)\s+/,'');
+  $("msg").className="msg"; $("msg").innerHTML=`👀 The answer is <b>${ans.charAt(0).toUpperCase()+ans.slice(1)}</b>`;
+  endQuestion();
+  if(groupMode) confetti();
+}
+
+function endQuestion(){
+  $("guess").disabled=true; $("submitBtn").disabled=true;
+  $("hintBtn").disabled=true; $("optBtn").disabled=true; $("revealBtn").classList.add("hidden");
+  document.querySelectorAll("#choices button").forEach(b=>b.disabled=true);
+  $("nextBtn").classList.remove("hidden");
+  $("nextBtn").textContent = idx===ROUND-1 ? "See results 🏁" : "Next ➜";
+  updateStats();
+}
+
+function next(){
+  idx++;
+  if(idx>=ROUND) return finish();
+  loadQ();
+}
+
+function finish(){
+  $("game").classList.add("hidden"); $("end").classList.remove("hidden");
+  $("bar").style.width="100%";
+  let rank,emoji;
+  if(groupMode){ rank="Great game, everyone!"; emoji="🎉"; }
+  else if(score>=110){ rank="Riddle Master"; emoji="🏆"; }
+  else if(score>=70){ rank="Sharp Thinker"; emoji="🧠"; }
+  else if(score>=35){ rank="Getting There"; emoji="🙂"; }
+  else { rank="Keep Practicing"; emoji="🌱"; }
+  $("endEmoji").textContent=emoji; $("rank").textContent=rank;
+  $("endScore").textContent=groupMode?"Thanks for playing together!":`Final score: ${score} points`;
+  if(score>=70||groupMode) confetti();
+}
+
+function confetti(){
+  const pieces=["🎉","✨","⭐","🎊","💫"];
+  for(let i=0;i<22;i++){
+    const s=document.createElement("span"); s.className="burst";
+    s.textContent=pieces[i%pieces.length];
+    s.style.left=(50+(Math.random()*20-10))+"vw"; s.style.top="45vh";
+    s.style.setProperty("--dx",(Math.random()*600-300)+"px");
+    s.style.setProperty("--dy",(Math.random()*-400-50)+"px");
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(),1200);
+  }
+}
+
+$("guess").addEventListener("keydown",e=>{ if(e.key==="Enter") submitGuess(); });
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter" && !$("nextBtn").classList.contains("hidden") && !$("game").classList.contains("hidden")) next();
+});
+</script>
+</body>
+</html>
